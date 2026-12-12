@@ -1,0 +1,35 @@
+// Rovo action (GET): red and amber areas from the latest scan, for project admins only.
+
+import { rovoAction, projectInput } from './common.js';
+import { listAreas, getScan } from '../lib/storage.js';
+import { requireProjectAdmin } from '../lib/permissions.js';
+import { projectKeyOf } from '../lib/validate.js';
+import { sortAreas } from '../scan/score.js';
+
+export const handler = rovoAction('list-risky-areas', async (payload) => {
+  const projectKey = projectKeyOf(projectInput(payload));
+  await requireProjectAdmin(projectKey);
+  const [areas, scan] = await Promise.all([listAreas(projectKey), getScan(projectKey)]);
+  const risky = sortAreas(areas)
+    .filter((area) => area.level === 'red' || area.level === 'amber')
+    .slice(0, 20)
+    .map((area) => ({
+      areaId: area.id,
+      name: area.name,
+      level: area.level,
+      reason: area.reason,
+      keyholder: area.contributors?.find((c) => c.accountId === area.keyholderAccountId)?.displayName || null,
+      peopleNeeded: area.peopleNeeded,
+      interviewStatus: area.interviewStatus || 'not requested',
+      captureTask: area.captureTaskKey || null,
+      guideUrl: area.guideUrl || null,
+    }));
+  return {
+    ok: true,
+    projectKey,
+    lastScan: scan.finishedAt || null,
+    scanStatus: scan.status,
+    riskyAreas: risky,
+    note: risky.length ? undefined : 'No red or amber areas in the latest scan.',
+  };
+});

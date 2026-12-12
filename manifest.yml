@@ -1,0 +1,163 @@
+# Keyholder: finds work only one person understands, interviews that person
+# through a Rovo agent and writes the answers into a Confluence handover guide.
+#
+# app.id is written by `forge register` on your machine. Do not edit it by hand.
+modules:
+  jira:projectPage:
+    - key: keyholder-project-page
+      title: Keyholder
+      resource: keyholder-ui
+      resolver:
+        function: resolver-fn
+
+  rovo:agent:
+    - key: keyholder-interviewer
+      name: Keyholder
+      description: Interviews the one person who knows how an area of work runs, then writes their answers into a Confluence handover guide.
+      prompt: resource:agent-prompt;prompt.md
+      conversationStarters:
+        - Start my Keyholder handover interview
+        - Which areas in my project depend on one person?
+      actions:
+        - get-interview-brief
+        - save-handover-guide
+        - list-risky-areas
+
+  action:
+    - key: get-interview-brief
+      name: Get interview brief
+      function: get-interview-brief-fn
+      actionVerb: GET
+      description: >
+        Returns the signed-in person's pending Keyholder interviews. When projectKey and areaId are given,
+        returns a short brief of that person's recent work in the area (resolved issues, comments and
+        Confluence pages) to base the interview questions on.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: The Jira project key, for example SUP. Leave empty to list all pending interviews.
+        areaId:
+          title: Area ID
+          type: string
+          required: false
+          description: The Keyholder area ID exactly as returned by this action, for example epic:SUP-12, component:10001 or label:refunds.
+
+    - key: save-handover-guide
+      name: Save handover guide
+      function: save-handover-guide-fn
+      actionVerb: CREATE
+      description: >
+        Writes the handover guide the keyholder approved into Confluence, links it to the area and marks the
+        area as covered. Only call this after the keyholder has read the full draft and said it can be saved.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The Jira project key of the interview, for example SUP.
+        areaId:
+          title: Area ID
+          type: string
+          required: true
+          description: The Keyholder area ID of the interview, for example epic:SUP-12.
+        keyholderApproved:
+          title: Keyholder approved the draft
+          type: boolean
+          required: true
+          description: True only if the keyholder said in this chat that the full draft can be saved.
+        overview:
+          title: Overview
+          type: string
+          required: true
+          description: What this area is, who it serves and why it matters, in plain sentences.
+        steps:
+          title: How the work is done
+          type: string
+          required: true
+          description: The step-by-step way the work is done. One step per line, each starting with "1.", "2." and so on.
+        exceptions:
+          title: Exceptions and traps
+          type: string
+          required: false
+          description: Edge cases, common mistakes and what to do when things go wrong. One item per line starting with "- ".
+        systems:
+          title: Where things live
+          type: string
+          required: false
+          description: Systems, reports, Jira filters and Confluence pages used, without any passwords, keys or tokens. One item per line starting with "- ".
+        contacts:
+          title: Who to ask
+          type: string
+          required: false
+          description: People, teams or suppliers involved and what to ask each of them. One item per line starting with "- ".
+        openQuestions:
+          title: Open questions
+          type: string
+          required: false
+          description: Anything the keyholder was not sure about or wants someone else to confirm. One item per line starting with "- ".
+
+    - key: list-risky-areas
+      name: List risky areas
+      function: list-risky-areas-fn
+      actionVerb: GET
+      description: >
+        Lists the red and amber Keyholder areas in a Jira project from the latest scan, with the reason for each
+        and whether a handover interview has been requested. Only project admins get an answer.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The Jira project key, for example SUP.
+
+  consumer:
+    - key: scan-consumer
+      queue: keyholder-scan
+      function: scan-consumer-fn
+
+  scheduledTrigger:
+    - key: weekly-scan
+      function: weekly-scan-fn
+      interval: week
+
+  function:
+    - key: resolver-fn
+      handler: index.resolver
+    - key: scan-consumer-fn
+      handler: index.scanConsumer
+      timeoutSeconds: 900
+    - key: weekly-scan-fn
+      handler: index.weeklyScan
+    - key: get-interview-brief-fn
+      handler: index.getInterviewBrief
+    - key: save-handover-guide-fn
+      handler: index.saveHandoverGuide
+    - key: list-risky-areas-fn
+      handler: index.listRiskyAreas
+
+resources:
+  - key: keyholder-ui
+    path: static/keyholder-ui/build
+  - key: agent-prompt
+    path: src/agent
+
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:page:confluence
+    - write:page:confluence
+    - read:space:confluence
+    - read:label:confluence
+    - write:label:confluence
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000

@@ -1,0 +1,8 @@
+node_modules/
+static/keyholder-ui/node_modules/
+static/keyholder-ui/build/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

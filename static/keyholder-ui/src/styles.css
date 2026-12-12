@@ -1,0 +1,72 @@
+/* Keyholder page styles. Colours come from Atlassian design tokens, so the page follows light and dark themes. */
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ds-text, #172b4d);
+  background: var(--ds-surface, #ffffff);
+}
+body { margin: 0; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 0 0 8px; }
+.kh-page { padding: 16px 24px 48px; max-width: 1200px; }
+.kh-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.kh-actions { display: flex; gap: 8px; }
+.kh-muted { color: var(--ds-text-subtle, #44546f); }
+.kh-small { font-size: 12px; }
+.kh-error-text { color: var(--ds-text-danger, #ae2e24); }
+.kh-notice {
+  padding: 8px 12px; border-radius: 4px;
+  background: var(--ds-background-information, #e9f2ff);
+  color: var(--ds-text, #172b4d);
+}
+.kh-card {
+  border: 1px solid var(--ds-border, #dcdfe4); border-radius: 6px;
+  padding: 16px; margin: 16px 0;
+  background: var(--ds-surface-raised, #ffffff);
+}
+.kh-highlight { border-color: var(--ds-border-brand, #0c66e4); }
+.kh-list { padding-left: 18px; }
+.kh-list li { margin: 6px 0; }
+.kh-button {
+  font: inherit; cursor: pointer; border-radius: 4px; padding: 6px 12px;
+  border: 1px solid var(--ds-border, #dcdfe4);
+  background: var(--ds-background-neutral, #f1f2f4); color: var(--ds-text, #172b4d);
+}
+.kh-button:hover:not(:disabled) { background: var(--ds-background-neutral-hovered, #dcdfe4); }
+.kh-button:disabled { cursor: not-allowed; opacity: 0.55; }
+.kh-button:focus-visible, .kh-link:focus-visible { outline: 2px solid var(--ds-border-focused, #388bff); outline-offset: 2px; }
+.kh-primary {
+  background: var(--ds-background-brand-bold, #0c66e4); color: var(--ds-text-inverse, #ffffff);
+  border-color: var(--ds-background-brand-bold, #0c66e4);
+}
+.kh-primary:hover:not(:disabled) { background: var(--ds-background-brand-bold-hovered, #0055cc); }
+.kh-subtle { background: transparent; }
+.kh-link {
+  font: inherit; background: none; border: none; padding: 0; cursor: pointer;
+  color: var(--ds-link, #0c66e4); text-decoration: underline;
+}
+.kh-table-wrap { overflow-x: auto; }
+.kh-table { width: 100%; border-collapse: collapse; }
+.kh-table th, .kh-table td {
+  text-align: left; vertical-align: top; padding: 8px;
+  border-bottom: 1px solid var(--ds-border, #dcdfe4);
+}
+.kh-table th { font-size: 12px; color: var(--ds-text-subtle, #44546f); font-weight: 600; }
+.kh-reason { max-width: 320px; }
+.kh-stack { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.kh-badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.kh-badge-red { background: var(--ds-background-danger, #ffeceb); color: var(--ds-text-danger, #ae2e24); }
+.kh-badge-amber { background: var(--ds-background-warning, #fff7d6); color: var(--ds-text-warning, #a54800); }
+.kh-badge-green { background: var(--ds-background-success, #dcfff1); color: var(--ds-text-success, #216e4e); }
+.kh-badge-none { background: var(--ds-background-neutral, #f1f2f4); color: var(--ds-text-subtle, #44546f); }
+.kh-form { display: grid; gap: 12px; max-width: 420px; }
+.kh-form label { display: grid; gap: 4px; }
+.kh-form input[type='text'], .kh-form input:not([type]), .kh-form input[type='number'] {
+  font: inherit; padding: 6px 8px; border-radius: 4px;
+  border: 1px solid var(--ds-border-input, #8590a2);
+  background: var(--ds-background-input, #ffffff); color: var(--ds-text, #172b4d);
+}
+.kh-form fieldset { border: none; padding: 0; margin: 0; display: flex; gap: 16px; flex-wrap: wrap; }
+.kh-form legend { margin-bottom: 4px; }
+.kh-check { display: flex !important; align-items: center; gap: 6px; }

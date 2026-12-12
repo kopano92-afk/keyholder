@@ -1,1 +1,158 @@
-# keyholder
+# Keyholder
+
+Keyholder finds the work in a Jira project that only one person really understands, and helps
+that person hand it over before they go on leave or move on.
+
+- **Find:** a scan reads the project's resolved issues, comments and labelled Confluence pages
+  over a time window, and scores each epic, component or label by how much of the work one
+  person did. Areas are marked High risk, Some risk, Covered or Not enough data.
+- **Capture:** a project admin clicks Capture on a risky area. Keyholder creates a Jira task
+  assigned to the keyholder, asking for a handover.
+- **Interview:** the keyholder opens the Keyholder Rovo agent. It asks 6 to 10 questions grounded
+  in their own tickets, drafts a handover guide, and saves it to Confluence only after they
+  approve it. Passwords and keys are stripped before saving.
+- **Cover:** a fresh guide (90 days or newer) turns the area to Covered. Suggest a backup names a
+  teammate from the Teamwork Graph, or the second-biggest contributor when the graph is off.
+
+Built with Atlassian Forge only: a Jira project page (Custom UI), a Rovo agent with three actions,
+a queue consumer for scans and a weekly scheduled trigger. No outside AI and no outside servers.
+Data stays in Forge storage and your own Jira and Confluence.
+
+## What is in this folder
+
+| Path | What it does |
+| --- | --- |
+| `manifest.yml` | Forge modules, functions, scopes |
+| `src/index.js` | Exports every function handler |
+| `src/resolvers/index.js` | Backend for the project page (overview, settings, scan, capture, interview, backup) |
+| `src/scan/` | Scan worker (`consumer.js`), risk scoring (`score.js`), Jira and Confluence calls |
+| `src/actions/` | Rovo actions: interview brief, save handover guide, list risky areas |
+| `src/agent/prompt.md` | The Rovo agent's instructions |
+| `src/lib/` | Storage, validation, permissions, HTTP retry, secret redaction, guide page format, Teamwork Graph |
+| `src/triggers/weeklyScan.js` | Weekly re-scan of every configured project |
+| `static/keyholder-ui/` | The Keyholder page (React + Vite) |
+| `scripts/seed-demo.mjs` | Fills a demo project and space with realistic data, and removes it again |
+| `tests/` | Unit tests for scoring, redaction, page format and validation |
+
+## Before you start
+
+- Node.js 22 or newer, and npm.
+- A free Atlassian developer site with Jira, Confluence and Rovo:
+  <https://developer.atlassian.com/platform/forge/getting-started/> links to the sign-up.
+- An Atlassian API token for the Forge CLI:
+  <https://id.atlassian.com/manage-profile/security/api-tokens>
+- A Jira project (for example key `SUP`) and a Confluence space (for example key `SUP`) on that site.
+  You must be a project admin of the Jira project.
+
+## Deploy to your demo site
+
+Run these in a terminal, inside this folder.
+
+1. Install the Forge CLI and the app's packages.
+   ```
+   npm install -g @forge/cli
+   npm install
+   cd static/keyholder-ui && npm install && cd ../..
+   ```
+2. Sign in to Forge with your email and API token.
+   ```
+   forge login
+   ```
+3. Register the app. This gives it its own app ID and writes it into `manifest.yml`
+   (replacing the all-zero ID). Commit that change.
+   ```
+   forge register
+   ```
+   When it asks for a name, type `Keyholder`.
+4. Check the app. This also runs the permission check that needs your login.
+   ```
+   npm test
+   forge lint
+   ```
+   Both should report no problems.
+5. Build the page and deploy.
+   ```
+   npm run build:ui
+   forge deploy
+   ```
+6. Install it on your demo site. Pick Jira when asked, and enter your site, for example
+   `your-demo-site.atlassian.net`. Then install it on Confluence too, because the app writes guides there.
+   ```
+   forge install --product jira
+   forge install --product confluence
+   ```
+   Approve the scopes when asked. If Forge says Rovo is part of the install, accept it.
+7. Open your Jira project. In the left sidebar, under Apps, click **Keyholder**.
+8. In Settings, enter the Confluence space key, keep 180 days and Epics + Components, and click
+   **Save settings**. Then click **Scan now**. The page refreshes by itself when the scan is done.
+
+When you change code later, run `npm run build:ui` (if you changed the page) and `forge deploy` again.
+You only need `forge install --upgrade` when the scopes in `manifest.yml` change.
+To watch the backend logs while you test: `forge logs` (or `forge tunnel` for live logs).
+
+## Fill the demo site with data
+
+The seed script creates 6 epics (Refunds, Billing disputes, Onboarding, Month-end report,
+Supplier returns, Escalations), 120 tasks with 1 to 3 comments each, about 70% resolved, and
+13 labelled Confluence pages, including one fresh handover guide. Everything is labelled
+`keyholder-seed`.
+
+1. Copy `.env.example` to `.env` and fill it in. `.env` is ignored by git.
+2. For a realistic team, invite up to 4 test users to the demo site (Settings > User management),
+   give them access to the project and space, make an API token for each, and add them as
+   `SEED_EMAIL_2` and `SEED_API_TOKEN_2` and so on. With only you, every area is High risk.
+3. Run it:
+   ```
+   npm run seed
+   ```
+4. To remove the demo data later (deletes the labelled issues and moves the labelled pages to the trash):
+   ```
+   npm run seed:cleanup
+   ```
+
+Planned result with 5 people: Refunds and Month-end report High risk (you are the keyholder),
+Billing disputes High risk, Supplier returns Some risk, Onboarding Covered by a shared team,
+Escalations Covered by its fresh guide.
+
+## Optional: backup suggestions from the Teamwork Graph
+
+Without this, Suggest a backup names the area's second-biggest contributor. With it, Keyholder
+prefers a teammate from the keyholder's Atlassian team.
+
+1. Make sure your demo site has Atlassian Teams with members (People > Teams).
+2. An org admin approves the app's Teamwork Graph scopes if Atlassian administration asks for it.
+3. Open the Teamwork Graph Query Builder from the Forge developer console for this app, create a
+   persisted query with this Cypher, and give it the parameter `id`:
+   ```
+   MATCH (u:AtlassianUser {ari: $id})-[:atlassian_user_is_in_atlassian_team]->(t:AtlassianTeam)
+         <-[:atlassian_user_is_in_atlassian_team]-(m:AtlassianUser)
+   WHERE m.ari <> $id
+   RETURN collect(distinct m) as teammates
+   ```
+4. Save it, copy its query key, and set it as an app variable, then deploy:
+   ```
+   forge variables set TWG_TEAMMATES_QUERY_KEY <the query key>
+   forge deploy
+   ```
+If the key is not set, the scopes are not approved or the graph returns nothing, Keyholder quietly
+falls back to the second contributor.
+
+## Day 1 checks (do these first, before polishing anything)
+
+1. **Rovo credits:** open Rovo chat on the demo site, pick the Keyholder agent and ask
+   "Which areas in my project depend on one person?". If it answers, Rovo and its credits work.
+   If Rovo says it is out of credits or not turned on, check Atlassian administration > Rovo.
+2. **Card prompt:** click Capture on a High risk area. Check that a task appears, assigned to the
+   keyholder, and that Start interview opens Rovo chat with the prompt filled in. If Rovo does not
+   open, Keyholder shows a message; you can still say "Start my Keyholder handover interview" in Rovo chat.
+3. **Team map:** click Suggest a backup. "(from the Teamwork Graph)" means the graph works; a
+   contributor name without it means the fallback works. Either is fine for the demo.
+
+## Things to know
+
+- Only project admins see the risk table and names. Everyone else sees only their own handover requests.
+- The scan runs as the app, so it sees issues the admin may not. The interview brief runs as the
+  keyholder, so the agent only shows them tickets they can see.
+- A scan of a very large project stops after about 13 minutes and saves what it has, marked as partial.
+- The agent never asks for passwords or keys, and the save step removes anything that looks like one
+  (tokens, keys, card numbers) before the page is written.

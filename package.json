@@ -1,0 +1,23 @@
+{
+  "name": "keyholder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Keyholder: finds work only one person understands and turns their know-how into a Confluence handover guide through a Rovo agent.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --experimental-detect-module --test tests/*.test.js",
+    "lint": "forge lint",
+    "build:ui": "npm --prefix static/keyholder-ui install && npm --prefix static/keyholder-ui run build",
+    "seed": "node --env-file=.env scripts/seed-demo.mjs",
+    "seed:cleanup": "node --env-file=.env scripts/seed-demo.mjs --cleanup"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/events": "^3.0.12",
+    "@forge/kvs": "^2.1.4",
+    "@forge/resolver": "^2.0.2"
+  }
+}
