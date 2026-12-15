@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getOverview, startScan, startInterview, openLink } from './api.js';
 import AreaTable from './components/AreaTable.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
+import AskGuides from './components/AskGuides.jsx';
+import { NOTICE_KIND, notice as makeNotice, noticeAfterRefresh } from './notice.js';
 
 const POLL_MS = 10000;
 
@@ -47,7 +49,7 @@ function MyInterviews({ interviews, onStart, busyArea }) {
 export default function App() {
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState(null);
-  const [notice, setNotice] = useState(null);
+  const [notice, setNotice] = useState(null); // { kind, text } or null
   const [busyArea, setBusyArea] = useState(null);
   const [scanBusy, setScanBusy] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -57,6 +59,8 @@ export default function App() {
     try {
       const data = await getOverview();
       setOverview(data);
+      // A "scan started" message goes away once that scan is over; the scan line then shows the result.
+      setNotice((current) => noticeAfterRefresh(current, data?.scan?.status));
       setError(null);
       return data;
     } catch (e) {
@@ -84,10 +88,10 @@ export default function App() {
     setNotice(null);
     try {
       await startScan();
-      setNotice('Scan started. This page refreshes by itself when it finishes.');
+      setNotice(makeNotice(NOTICE_KIND.SCAN, 'Scan started. This page refreshes by itself when it finishes.'));
       await load();
     } catch (e) {
-      setNotice(e.message);
+      setNotice(makeNotice(NOTICE_KIND.INFO, e.message));
     } finally {
       setScanBusy(false);
     }
@@ -100,7 +104,7 @@ export default function App() {
       await startInterview(areaId);
       await load();
     } catch (e) {
-      setNotice(e.message);
+      setNotice(makeNotice(NOTICE_KIND.INFO, e.message));
     } finally {
       setBusyArea(null);
     }
@@ -122,9 +126,10 @@ export default function App() {
     return (
       <main className="kh-page">
         <h1>Keyholder</h1>
-        {notice && <p className="kh-notice" role="status">{notice}</p>}
+        {notice && <p className="kh-notice" role="status">{notice.text}</p>}
         <MyInterviews interviews={myInterviews} onStart={onStartInterview} busyArea={busyArea} />
         {!myInterviews.length && <p>Nothing needs you here. Project admins use this page to find work that only one person knows.</p>}
+        <AskGuides projectKey={overview.projectKey} agent={overview.agent} />
       </main>
     );
   }
@@ -155,7 +160,7 @@ export default function App() {
       <p className="kh-muted" role="status">
         <ScanStatus scan={overview.scan} />
       </p>
-      {notice && <p className="kh-notice" role="status">{notice}</p>}
+      {notice && <p className="kh-notice" role="status">{notice.text}</p>}
 
       {settingsOpen && (
         <SettingsPanel
@@ -163,7 +168,7 @@ export default function App() {
           firstTime={!overview.configured}
           onSaved={async () => {
             setShowSettings(false);
-            setNotice('Settings saved. Click Scan now to look at the project.');
+            setNotice(makeNotice(NOTICE_KIND.INFO, 'Settings saved. Click Scan now to look at the project.'));
             await load();
           }}
         />
@@ -182,6 +187,8 @@ export default function App() {
           siteUrl={overview.siteUrl}
         />
       )}
+
+      {overview.configured && <AskGuides projectKey={overview.projectKey} agent={overview.agent} />}
     </main>
   );
 }

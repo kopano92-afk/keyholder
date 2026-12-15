@@ -30,6 +30,8 @@ export const handler = rovoAction('list-risky-areas', async (payload) => {
     lastScan: scan.finishedAt || null,
     scanStatus: scan.status,
     riskyAreas: risky,
-    note: risky.length ? undefined : 'No red or amber areas in the latest scan.',
+    note: risky.length
+      ? 'Describe each area only by its name, level and reason as given here. Do not add what the area does or how important it is.'
+      : 'No red or amber areas in the latest scan.',
   };
 });

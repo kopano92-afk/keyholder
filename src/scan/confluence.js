@@ -7,6 +7,7 @@
 //   GET  /wiki/api/v2/spaces/{id}/pages                      pages in a space, newest change first
 //   GET  /wiki/api/v2/pages/{id}/labels                      labels of a page
 //   GET  /wiki/api/v2/pages/{id}                             current version of a page
+//   GET  /wiki/api/v2/pages/{id}?body-format=storage         a guide's text, for Ask the handover guides
 //   POST /wiki/api/v2/pages                                  create the guide
 //   PUT  /wiki/api/v2/pages/{id}                             update the guide
 //   POST /wiki/rest/api/content/{id}/label                   add labels to the guide
@@ -90,6 +91,25 @@ export async function getPage(requestConfluence, pageId) {
   const response = await withRetry(() => requestConfluence(route`/wiki/api/v2/pages/${pageId}`, { headers: { Accept: 'application/json' } }));
   if (response.status === 404) return null;
   return readJson(response, 'Reading the guide');
+}
+
+/**
+ * A page with its storage-format body, or null when it is gone or the caller may not read it.
+ * Called as the user for guide search, so Confluence decides what each person can read.
+ */
+export async function getPageWithBody(requestConfluence, pageId) {
+  const response = await withRetry(() =>
+    requestConfluence(route`/wiki/api/v2/pages/${pageId}?body-format=storage`, { headers: { Accept: 'application/json' } }),
+  );
+  if (response.status === 404 || response.status === 403 || response.status === 401) return null;
+  const page = await readJson(response, `Reading page ${pageId}`);
+  return {
+    id: String(page.id),
+    title: String(page.title || ''),
+    storage: page.body?.storage?.value || '',
+    lastEditedAt: page.version?.createdAt || page.createdAt || null,
+    webui: page._links?.webui || null,
+  };
 }
 
 /**

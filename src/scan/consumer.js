@@ -155,6 +155,8 @@ export async function runScan(projectKey, trigger) {
         scannedTime > storedTime
           ? { guideDate: scanned.lastEditedAt, guideUrl: scanned.url, guidePageId: scanned.pageId }
           : { guideDate: before.guideDate || null, guideUrl: before.guideUrl || null, guidePageId: before.guidePageId || null };
+      // The coverage check belongs to the page it was run on; a different guide page has none yet.
+      guide.guideCoverage = before.guideCoverage && before.guidePageId === guide.guidePageId ? before.guideCoverage : null;
       const summary = summariseArea(tallies.get(area.id), { guideDate: guide.guideDate, now, windowDays });
       const interview = interviews.get(area.id);
       return {

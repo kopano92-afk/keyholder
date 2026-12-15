@@ -70,10 +70,29 @@ const SECTIONS = [
 ];
 
 /**
+ * A note box that says how much of what keeps coming up in the keyholder's tickets the guide covers.
+ * coverage: { total, coveredCount, percent, missing: [{ label }] } from lib/topics.js coverageOf().
+ */
+export function coveragePanel(coverage, keyholderName) {
+  const missing = (coverage.missing || []).map((m) => m.label).slice(0, 10);
+  const macro = coverage.percent >= 80 ? 'tip' : 'note';
+  return (
+    `<ac:structured-macro ac:name="${macro}" ac:schema-version="1"><ac:rich-text-body>` +
+    `<p><strong>Coverage check: ${escapeXml(coverage.coveredCount)} of ${escapeXml(coverage.total)} recurring topics (${escapeXml(coverage.percent)}%)</strong></p>` +
+    `<p>Keyholder compared this guide with the topics that come up again and again in ${escapeXml(keyholderName)}'s own tickets for this area.</p>` +
+    (missing.length
+      ? `<p>Not covered yet: ${missing.map(escapeXml).join(', ')}. Ask ${escapeXml(keyholderName)} about these before relying on this guide for them.</p>`
+      : '<p>Every recurring topic is covered.</p>') +
+    '</ac:rich-text-body></ac:structured-macro>'
+  );
+}
+
+/**
  * sections: { overview, steps, exceptions, systems, contacts, openQuestions } as plain text.
+ * coverage: optional result of the coverage check, shown in a box at the end.
  * Returns { title, storageBody }.
  */
-export function buildGuidePage({ areaName, projectKey, keyholderName, sections, savedAt, areaUrl, redactedCount = 0 }) {
+export function buildGuidePage({ areaName, projectKey, keyholderName, sections, savedAt, areaUrl, redactedCount = 0, coverage = null }) {
   const title = `Handover guide: ${String(areaName).slice(0, 150)} (${projectKey})`;
   const date = new Date(savedAt).toISOString().slice(0, 10);
   const parts = [];
@@ -89,6 +108,9 @@ export function buildGuidePage({ areaName, projectKey, keyholderName, sections, 
     if (!text || !String(text).trim()) continue;
     parts.push(`<h2>${escapeXml(heading)}</h2>`);
     parts.push(textToStorage(text));
+  }
+  if (coverage && coverage.total > 0) {
+    parts.push(coveragePanel(coverage, keyholderName));
   }
   if (redactedCount > 0) {
     parts.push(

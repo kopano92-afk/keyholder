@@ -5,6 +5,17 @@ import { suggestBackup } from '../api.js';
 
 const TYPE_LABEL = { epic: 'Epic', component: 'Component', label: 'Label' };
 
+/** How much of what keeps coming up in the keyholder's tickets the saved guide covers. */
+function Coverage({ coverage }) {
+  if (!coverage || !coverage.total) return null;
+  const missing = coverage.missing || [];
+  return (
+    <div className="kh-small kh-muted" title={missing.length ? `Not covered: ${missing.join(', ')}` : 'Every recurring topic is covered'}>
+      Covers {coverage.coveredCount} of {coverage.total} ticket topics
+    </div>
+  );
+}
+
 function Backup({ area }) {
   const [state, setState] = useState({ loading: false, result: null, error: null });
   if (area.level !== 'red' && area.level !== 'amber') return null;
@@ -94,9 +105,12 @@ export default function AreaTable({ areas, myAreaIds, onChanged, onStartIntervie
                   <td>{area.peopleNeeded || 0}</td>
                   <td>
                     {area.guideUrl ? (
-                      <button className="kh-link" onClick={() => onOpenLink(area.guideUrl)}>
-                        Open guide
-                      </button>
+                      <>
+                        <button className="kh-link" onClick={() => onOpenLink(area.guideUrl)}>
+                          Open guide
+                        </button>
+                        <Coverage coverage={area.guideCoverage} />
+                      </>
                     ) : (
                       <span className="kh-muted">None</span>
                     )}

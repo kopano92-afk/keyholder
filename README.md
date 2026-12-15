@@ -10,12 +10,18 @@ that person hand it over before they go on leave or move on.
   assigned to the keyholder, asking for a handover.
 - **Interview:** the keyholder opens the Keyholder Rovo agent. It asks 6 to 10 questions grounded
   in their own tickets, drafts a handover guide, and saves it to Confluence only after they
-  approve it. Passwords and keys are stripped before saving.
+  approve it. Before showing the draft, it checks the draft against the keyholder's own tickets
+  and asks about recurring topics the draft leaves out. Passwords and keys are stripped before saving.
+- **Ask:** anyone can ask a question ("How do we refund an expired card?") from the Keyholder page
+  or Rovo. The agent answers only from saved guides the person can read, with links to them.
+- **Connect:** the same guide search and risk list are exposed as an MCP server, so tools like
+  Claude, Cursor or VS Code can ask Keyholder directly, as the signed-in user.
 - **Cover:** a fresh guide (90 days or newer) turns the area to Covered. Suggest a backup names a
   teammate from the Teamwork Graph, or the second-biggest contributor when the graph is off.
 
-Built with Atlassian Forge only: a Jira project page (Custom UI), a Rovo agent with three actions,
-a queue consumer for scans and a weekly scheduled trigger. No outside AI and no outside servers.
+Built with Atlassian Forge only: a Jira project page (Custom UI), a Rovo agent with five actions,
+a Rovo MCP server, a queue consumer for scans and a weekly scheduled trigger. No outside AI and no
+outside servers: topic checks and guide search are plain code that runs inside Forge.
 Data stays in Forge storage and your own Jira and Confluence.
 
 ## What is in this folder
@@ -26,13 +32,14 @@ Data stays in Forge storage and your own Jira and Confluence.
 | `src/index.js` | Exports every function handler |
 | `src/resolvers/index.js` | Backend for the project page (overview, settings, scan, capture, interview, backup) |
 | `src/scan/` | Scan worker (`consumer.js`), risk scoring (`score.js`), Jira and Confluence calls |
-| `src/actions/` | Rovo actions: interview brief, save handover guide, list risky areas |
+| `src/actions/` | Rovo actions: interview brief, coverage check, save handover guide, list risky areas, search handover guides |
 | `src/agent/prompt.md` | The Rovo agent's instructions |
-| `src/lib/` | Storage, validation, permissions, HTTP retry, secret redaction, guide page format, Teamwork Graph |
+| `src/lib/` | Storage, validation, permissions, HTTP retry, secret redaction, guide page format, Teamwork Graph, ticket topics (`topics.js`, `keyholderWork.js`), guide search (`guideSearch.js`) |
 | `src/triggers/weeklyScan.js` | Weekly re-scan of every configured project |
 | `static/keyholder-ui/` | The Keyholder page (React + Vite) |
 | `scripts/seed-demo.mjs` | Fills a demo project and space with realistic data, and removes it again |
-| `tests/` | Unit tests for scoring, redaction, page format and validation |
+| `tests/` | Unit tests for scoring, redaction, page format, validation, topics, coverage and guide search |
+| `CHANGES.md` | What changed in each update, and how to redeploy |
 
 ## Before you start
 
@@ -58,8 +65,9 @@ Run these in a terminal, inside this folder.
    ```
    forge login
    ```
-3. Register the app. This gives it its own app ID and writes it into `manifest.yml`
-   (replacing the all-zero ID). Commit that change.
+3. Register the app. `manifest.yml` holds the ID of the Keyholder app this repo was built with.
+   If you deploy your own copy, run this once: it gives the app its own ID and writes it into
+   `manifest.yml`.
    ```
    forge register
    ```
@@ -89,6 +97,23 @@ Run these in a terminal, inside this folder.
 When you change code later, run `npm run build:ui` (if you changed the page) and `forge deploy` again.
 You only need `forge install --upgrade` when the scopes in `manifest.yml` change.
 To watch the backend logs while you test: `forge logs` (or `forge tunnel` for live logs).
+
+## Ask the guides, coverage check and MCP
+
+- **Ask the guides.** On the Keyholder page, type a question in the Ask box and click **Ask**.
+  Rovo opens with the Keyholder agent, which searches the saved guides of every configured project
+  (as you, so you only get guides you can read) and answers with links. You can also ask the agent
+  directly: "How do we handle a refund on an expired card?"
+- **Coverage check.** During an interview, before showing the draft, the agent compares it with
+  the topics that keep coming up in the keyholder's own tickets. It asks about up to three topics
+  the draft misses, naming an example ticket. The saved page gets a coverage box, and the risk
+  table shows "Covers X of Y ticket topics" under the guide link.
+- **MCP server (preview).** `manifest.yml` exposes `search-handover-guides` and `list-risky-areas`
+  through a `rovo:mcp` module. A site or org admin turns it on once: admin.atlassian.com, Apps,
+  Sites, your site, Connected apps, Keyholder, Details, then turn on the option to expose tools to
+  MCP-compatible apps. Then add this server URL to an MCP client (Claude, Cursor, VS Code):
+  `https://mcp.atlassian.com/forge/50dbbcdb-4325-41c3-a897-4ee8883f169a`
+  The client signs in with Atlassian, and every call runs as that person.
 
 ## Fill the demo site with data
 

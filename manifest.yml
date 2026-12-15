@@ -1,7 +1,8 @@
 # Keyholder: finds work only one person understands, interviews that person
 # through a Rovo agent and writes the answers into a Confluence handover guide.
 #
-# app.id is written by `forge register` on your machine. Do not edit it by hand.
+# app.id is Kop's registered Keyholder app (from `forge register`). If you fork this repo,
+# run `forge register` to get your own ID instead.
 modules:
   jira:projectPage:
     - key: keyholder-project-page
@@ -18,9 +19,22 @@ modules:
       conversationStarters:
         - Start my Keyholder handover interview
         - Which areas in my project depend on one person?
+        - Ask the handover guides how a piece of work is done
       actions:
         - get-interview-brief
+        - check-guide-coverage
         - save-handover-guide
+        - list-risky-areas
+        - search-handover-guides
+
+  # Keyholder's read-only tools for outside AI apps (Claude, Cursor, ChatGPT and other MCP clients).
+  # Off until a site admin turns on "Expose tools to MCP-compatible apps" for this app.
+  # Every call runs as the person who signed in, with their own Jira and Confluence permissions.
+  rovo:mcp:
+    - key: keyholder-mcp
+      name: Keyholder
+      tools:
+        - search-handover-guides
         - list-risky-areas
 
   action:
@@ -98,6 +112,51 @@ modules:
           required: false
           description: Anything the keyholder was not sure about or wants someone else to confirm. One item per line starting with "- ".
 
+    - key: check-guide-coverage
+      name: Check guide coverage
+      function: check-coverage-fn
+      actionVerb: GET
+      description: >
+        Self-check before saving: compares a draft handover guide with the topics that come up again and again in the
+        keyholder's own tickets for the area, and returns the topics the draft does not mention yet, with example
+        tickets. Call it once the draft is written and before asking to save. It changes nothing.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The Jira project key of the interview, for example SUP.
+        areaId:
+          title: Area ID
+          type: string
+          required: true
+          description: The Keyholder area ID of the interview, for example epic:SUP-12.
+        draft:
+          title: Draft guide
+          type: string
+          required: true
+          description: The full draft guide as plain text, all sections.
+
+    - key: search-handover-guides
+      name: Search handover guides
+      function: search-guides-fn
+      actionVerb: GET
+      description: >
+        Answers "how is this done here?" from the handover guides written with Keyholder. Returns the best-matching
+        lines, each with its guide's title, link, section, keyholder and age in days. Only guides the signed-in person
+        can read in Confluence are searched.
+      inputs:
+        question:
+          title: Question
+          type: string
+          required: true
+          description: The question in plain words, for example "How do we refund a customer whose card has expired?".
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: Optional. Limits the search to guides for one Jira project, for example SUP.
+
     - key: list-risky-areas
       name: List risky areas
       function: list-risky-areas-fn
@@ -136,6 +195,10 @@ modules:
       handler: index.saveHandoverGuide
     - key: list-risky-areas-fn
       handler: index.listRiskyAreas
+    - key: check-coverage-fn
+      handler: index.checkGuideCoverage
+    - key: search-guides-fn
+      handler: index.searchHandoverGuides
 
 resources:
   - key: keyholder-ui
@@ -160,4 +223,4 @@ permissions:
 app:
   runtime:
     name: nodejs22.x
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/50dbbcdb-4325-41c3-a897-4ee8883f169a

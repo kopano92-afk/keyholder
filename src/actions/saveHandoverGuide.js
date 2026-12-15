@@ -11,6 +11,8 @@ import { buildGuidePage } from '../lib/confluenceFormat.js';
 import { getPage, createPage, updatePage, addPageLabels, GUIDE_LABEL } from '../scan/confluence.js';
 import { addRemoteLink, addComment, transitionToDone, adfDoc, getBaseUrl, jqlString } from '../scan/jira.js';
 import { rescoreWithGuide } from '../scan/score.js';
+import { collectKeyholderWork, topicsForArea } from '../lib/keyholderWork.js';
+import { coverageOf } from '../lib/topics.js';
 
 const SECTION_KEYS = ['overview', 'steps', 'exceptions', 'systems', 'contacts', 'openQuestions'];
 
@@ -59,6 +61,20 @@ export const handler = rovoAction('save-handover-guide', async (payload, account
 
   const baseUrl = (await getSiteBaseUrl()) || (await getBaseUrl(api.asApp().requestJira));
   const now = new Date();
+
+  // The coverage check runs here on the server, on the exact text being saved, so the number on the
+  // page cannot be made up by the agent. If Jira is slow or fails, the guide is saved without it.
+  const coverage = await bestEffort('checking coverage', async () => {
+    const work = await collectKeyholderWork(api.asUser().requestJira, {
+      projectKey,
+      areaId,
+      keyholderId: interview.keyholderAccountId,
+      windowDays: area.windowDays || 180,
+    });
+    const result = coverageOf(topicsForArea(work, { projectKey, areaName: area.name }), Object.values(sections).join('\n'));
+    return result.total ? result : null;
+  });
+
   const { title, storageBody } = buildGuidePage({
     areaName: area.name,
     projectKey,
@@ -67,6 +83,7 @@ export const handler = rovoAction('save-handover-guide', async (payload, account
     savedAt: now.toISOString(),
     areaUrl: areaUrlOf(baseUrl, projectKey, area),
     redactedCount: removed,
+    coverage,
   });
 
   // Written as the signed-in user, so Confluence's own space permissions apply.
@@ -102,11 +119,15 @@ export const handler = rovoAction('save-handover-guide', async (payload, account
     await bestEffort('closing the capture task', () => transitionToDone(asUser.requestJira, interview.taskKey));
   }
 
-  await putInterview(projectKey, areaId, { ...interview, status: 'saved', savedAt: now.toISOString(), savedBy: accountId, guidePageId: pageId, guideUrl });
+  const guideCoverage = coverage
+    ? { percent: coverage.percent, total: coverage.total, coveredCount: coverage.coveredCount, missing: coverage.missing.map((m) => m.label).slice(0, 10), checkedAt: now.toISOString() }
+    : null;
+  await putInterview(projectKey, areaId, { ...interview, status: 'saved', savedAt: now.toISOString(), savedBy: accountId, guidePageId: pageId, guideUrl, guideCoverage });
   await putArea(projectKey, {
     ...rescoreWithGuide(area, now.toISOString(), now),
     guideUrl,
     guidePageId: pageId,
+    guideCoverage,
     interviewStatus: 'saved',
   });
 
@@ -115,6 +136,8 @@ export const handler = rovoAction('save-handover-guide', async (payload, account
     guideTitle: page.title || title,
     guideUrl,
     removedSensitiveItems: removed,
+    coveragePercent: guideCoverage?.percent ?? null,
+    topicsNotCovered: guideCoverage?.missing || [],
     note: removed ? 'Some text that looked like a password, key, token or card number was removed before saving.' : undefined,
   };
 });
