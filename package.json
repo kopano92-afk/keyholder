@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Keyholder: finds work only one person understands and turns their know-how into a Confluence handover guide through a Rovo agent.",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "engines": {
     "node": ">=22"
   },

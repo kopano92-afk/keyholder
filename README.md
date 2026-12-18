@@ -181,3 +181,10 @@ falls back to the second contributor.
 - A scan of a very large project stops after about 13 minutes and saves what it has, marked as partial.
 - The agent never asks for passwords or keys, and the save step removes anything that looks like one
   (tokens, keys, card numbers) before the page is written.
+
+## Licence
+
+Copyright (c) 2026 Kopano Kheswa. All rights reserved.
+
+This code is shared so it can be read and judged. No licence is granted: you may not copy, change,
+distribute or reuse any part of it without written permission.
