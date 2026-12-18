@@ -117,9 +117,9 @@ modules:
       function: check-coverage-fn
       actionVerb: GET
       description: >
-        Self-check before saving: compares a draft handover guide with the topics that come up again and again in the
-        keyholder's own tickets for the area, and returns the topics the draft does not mention yet, with example
-        tickets. Call it once the draft is written and before asking to save. It changes nothing.
+        Self-check before saving: compares a draft handover guide with the topics that recur in the keyholder's
+        own tickets for the area and returns the topics the draft misses, with example tickets. Call it before
+        asking to save. It changes nothing.
       inputs:
         projectKey:
           title: Jira project key
@@ -142,9 +142,9 @@ modules:
       function: search-guides-fn
       actionVerb: GET
       description: >
-        Answers "how is this done here?" from the handover guides written with Keyholder. Returns the best-matching
-        lines, each with its guide's title, link, section, keyholder and age in days. Only guides the signed-in person
-        can read in Confluence are searched.
+        Answers "how is this done here?" from Keyholder handover guides. Returns the best-matching lines with each
+        guide's title, link, section, keyholder and age in days. Only guides the signed-in person can read in
+        Confluence are searched.
       inputs:
         question:
           title: Question
