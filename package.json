@@ -12,6 +12,7 @@
     "lint": "forge lint",
     "build:ui": "npm --prefix static/keyholder-ui install && npm --prefix static/keyholder-ui run build",
     "seed": "node --env-file=.env scripts/seed-demo.mjs",
+    "seed:drift": "node --env-file=.env scripts/seed-demo.mjs --drift",
     "seed:cleanup": "node --env-file=.env scripts/seed-demo.mjs --cleanup"
   },
   "dependencies": {

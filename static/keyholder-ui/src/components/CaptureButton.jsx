@@ -55,7 +55,7 @@ export default function CaptureButton({ area, isMine, onChanged, onStartIntervie
   return (
     <span>
       <button className="kh-button kh-primary" onClick={capture} disabled={working}>
-        {working ? 'Asking…' : 'Capture'}
+        {working ? 'Asking…' : area.drift && area.guideUrl ? 'Update guide' : 'Capture'}
       </button>
       {message && <span className="kh-small"> {message}</span>}
     </span>

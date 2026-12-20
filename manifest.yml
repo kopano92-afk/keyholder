@@ -20,12 +20,14 @@ modules:
         - Start my Keyholder handover interview
         - Which areas in my project depend on one person?
         - Ask the handover guides how a piece of work is done
+        - What happens if someone on my team leaves tomorrow?
       actions:
         - get-interview-brief
         - check-guide-coverage
         - save-handover-guide
         - list-risky-areas
         - search-handover-guides
+        - simulate-departure
 
   # Keyholder's read-only tools for outside AI apps (Claude, Cursor, ChatGPT and other MCP clients).
   # Off until a site admin turns on "Expose tools to MCP-compatible apps" for this app.
@@ -36,6 +38,7 @@ modules:
       tools:
         - search-handover-guides
         - list-risky-areas
+        - simulate-departure
 
   action:
     - key: get-interview-brief
@@ -171,6 +174,26 @@ modules:
           required: true
           description: The Jira project key, for example SUP.
 
+    - key: simulate-departure
+      name: Simulate a departure
+      function: simulate-departure-fn
+      actionVerb: GET
+      description: >
+        What if this person left tomorrow? Uses the latest Keyholder scan to list the areas that would be left
+        without an up-to-date guide or anyone else who knows the work, and how the resilience score would drop.
+        Project admins only. Changes nothing.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: true
+          description: The Jira project key, for example SUP.
+        person:
+          title: Person
+          type: string
+          required: true
+          description: The person's name as Keyholder shows it, for example Thandi Mokoena.
+
   consumer:
     - key: scan-consumer
       queue: keyholder-scan
@@ -199,6 +222,8 @@ modules:
       handler: index.checkGuideCoverage
     - key: search-guides-fn
       handler: index.searchHandoverGuides
+    - key: simulate-departure-fn
+      handler: index.simulateDeparture
 
 resources:
   - key: keyholder-ui

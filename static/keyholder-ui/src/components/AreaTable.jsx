@@ -16,6 +16,22 @@ function Coverage({ coverage }) {
   );
 }
 
+/** Newer tickets keep mentioning topics the saved guide never covers. */
+function Drift({ drift }) {
+  if (!drift?.topics?.length) return null;
+  return (
+    <div className="kh-drift kh-small">
+      <strong>Guide out of date.</strong> {drift.newTicketCount} newer tickets mention{' '}
+      {drift.topics.map((t, i) => (
+        <span key={t.label}>
+          {i > 0 ? (i === drift.topics.length - 1 ? ' and ' : ', ') : ''}"{t.label}" ({t.exampleTickets.join(', ')})
+        </span>
+      ))}
+      .
+    </div>
+  );
+}
+
 function Backup({ area }) {
   const [state, setState] = useState({ loading: false, result: null, error: null });
   if (area.level !== 'red' && area.level !== 'amber') return null;
@@ -64,6 +80,7 @@ export default function AreaTable({ areas, myAreaIds, onChanged, onStartIntervie
       <h2>Areas</h2>
       <p className="kh-muted">
         {counts.red || 0} high risk, {counts.amber || 0} some risk, {counts.green || 0} covered, {counts.none || 0} with too little activity.
+        {areas.some((a) => a.drift) ? ' Out-of-date guides are checked against the tickets that came after them. ' : ' '}
         Names are shown only for areas at risk, and only to project admins.
       </p>
       <div className="kh-table-wrap">
@@ -91,7 +108,10 @@ export default function AreaTable({ areas, myAreaIds, onChanged, onStartIntervie
                   <td>
                     <RiskBadge level={area.level} />
                   </td>
-                  <td className="kh-reason">{area.reason}</td>
+                  <td className="kh-reason">
+                    {area.reason}
+                    <Drift drift={area.drift} />
+                  </td>
                   <td>
                     {keyholder ? (
                       <>

@@ -4,10 +4,13 @@
 
 import api from '@forge/api';
 import { getUsers, getBaseUrl, searchIssues, completeComments, jqlString, CAPTURE_LABEL } from './jira.js';
-import { listPagesSince, attachLabels, GUIDE_LABEL } from './confluence.js';
+import { listPagesSince, attachLabels, getPageWithBody, GUIDE_LABEL } from './confluence.js';
 import { tallyContributions, summariseArea } from './score.js';
 import { getSettings, setScan, listAreas, replaceAreas, listInterviews, setSiteBaseUrl } from '../lib/storage.js';
 import { labelFromName, projectKeyOf } from '../lib/validate.js';
+import { detectDrift, applyDrift } from '../lib/drift.js';
+import { recordScore } from '../lib/scoreHistory.js';
+import { mapLimit } from '../lib/http.js';
 
 const TIME_BUDGET_MS = 13 * 60 * 1000; // leave room under the 900 s limit to save results
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -67,6 +70,7 @@ export async function runScan(projectKey, trigger) {
     await completeComments(asApp.requestJira, issues, { deadline });
 
     const areas = new Map();
+    const issuesByArea = new Map(); // areaId -> issues, for checking guides against newer work
     const contributions = [];
     const names = new Map();
     for (const issue of issues) {
@@ -74,7 +78,11 @@ export async function runScan(projectKey, trigger) {
       if ((f.labels || []).includes(CAPTURE_LABEL)) continue; // Keyholder's own tasks are not work in the area
       const issueAreas = areasOfIssue(issue, settings.areaTypes);
       if (!issueAreas.length) continue;
-      issueAreas.forEach((area) => areas.has(area.id) || areas.set(area.id, area));
+      issueAreas.forEach((area) => {
+        if (!areas.has(area.id)) areas.set(area.id, area);
+        if (!issuesByArea.has(area.id)) issuesByArea.set(area.id, []);
+        issuesByArea.get(area.id).push(issue);
+      });
 
       const resolvedAt = Date.parse(f.resolutiondate || '');
       if (Number.isFinite(resolvedAt) && resolvedAt >= windowStart.getTime() && isPerson(f.assignee)) {
@@ -177,7 +185,33 @@ export async function runScan(projectKey, trigger) {
       };
     });
 
-    await replaceAreas(projectKey, records);
+    // 4. Living guides: check each saved guide against the tickets that came after it.
+    const checked = await mapLimit(records, 4, async (record) => {
+      if (!record.guidePageId || !record.guideDate || Date.now() > deadline) return record;
+      try {
+        const page = await getPageWithBody(asApp.requestConfluence, record.guidePageId);
+        if (!page) return record;
+        const drift = detectDrift({
+          guideStorage: page.storage,
+          guideDate: record.guideDate,
+          issues: issuesByArea.get(record.id) || [],
+          projectKey,
+          areaName: record.name,
+        });
+        const guideKeyholderId = interviews.get(record.id)?.keyholderAccountId || null;
+        return applyDrift(record, drift, { guideKeyholderId, now });
+      } catch (error) {
+        console.warn(`Keyholder: guide check for ${record.id} failed`, error?.message, error?.status);
+        return record;
+      }
+    });
+
+    await replaceAreas(projectKey, checked);
+    try {
+      await recordScore(projectKey, checked, trigger, now);
+    } catch (error) {
+      console.warn('Keyholder: saving the resilience score failed', error?.message);
+    }
     await setScan(projectKey, {
       status: 'done',
       trigger,
@@ -185,7 +219,8 @@ export async function runScan(projectKey, trigger) {
       finishedAt: new Date().toISOString(),
       issueCount: issues.length,
       pageCount,
-      areaCount: records.length,
+      areaCount: checked.length,
+      driftCount: checked.filter((r) => r.drift).length,
       partial: Boolean(issuesTruncated || pagesTruncated),
     });
   } catch (error) {

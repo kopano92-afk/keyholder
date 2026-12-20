@@ -16,7 +16,7 @@
 import { route } from '@forge/api';
 import { mapLimit, readJson, withRetry } from '../lib/http.js';
 
-export const SCAN_FIELDS = ['summary', 'issuetype', 'parent', 'components', 'labels', 'assignee', 'resolutiondate', 'comment', 'status'];
+export const SCAN_FIELDS = ['summary', 'issuetype', 'parent', 'components', 'labels', 'assignee', 'resolutiondate', 'comment', 'status', 'created'];
 export const CAPTURE_LABEL = 'keyholder-capture';
 
 const JSON_HEADERS = { Accept: 'application/json', 'Content-Type': 'application/json' };

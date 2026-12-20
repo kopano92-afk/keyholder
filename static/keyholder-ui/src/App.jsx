@@ -3,6 +3,8 @@ import { getOverview, startScan, startInterview, openLink } from './api.js';
 import AreaTable from './components/AreaTable.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import AskGuides from './components/AskGuides.jsx';
+import ResilienceCard from './components/ResilienceCard.jsx';
+import DepartureSim from './components/DepartureSim.jsx';
 import { NOTICE_KIND, notice as makeNotice, noticeAfterRefresh } from './notice.js';
 
 const POLL_MS = 10000;
@@ -22,6 +24,7 @@ function ScanStatus({ scan }) {
     <span>
       Last scan {formatDate(scan.finishedAt)}: {scan.issueCount} issues, {scan.pageCount} pages, {scan.areaCount} areas
       {scan.partial ? ' (stopped early on a large project, so the oldest work was left out)' : ''}.
+      {scan.driftCount ? ` ${scan.driftCount} guide${scan.driftCount === 1 ? ' is' : 's are'} out of date with newer tickets.` : ''}
     </span>
   );
 }
@@ -176,6 +179,8 @@ export default function App() {
 
       <MyInterviews interviews={myInterviews} onStart={onStartInterview} busyArea={busyArea} />
 
+      {overview.configured && overview.areas?.length > 0 && <ResilienceCard resilience={overview.resilience} />}
+
       {overview.configured && (
         <AreaTable
           areas={overview.areas || []}
@@ -187,6 +192,8 @@ export default function App() {
           siteUrl={overview.siteUrl}
         />
       )}
+
+      {overview.configured && <DepartureSim people={overview.people || []} onChanged={load} onOpenLink={openLink} />}
 
       {overview.configured && <AskGuides projectKey={overview.projectKey} agent={overview.agent} />}
     </main>

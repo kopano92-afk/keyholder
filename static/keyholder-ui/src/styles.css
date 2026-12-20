@@ -80,3 +80,38 @@ h2 { font-size: 18px; margin: 0 0 8px; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
+
+/* Resilience score card */
+.kh-score { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; border-left-width: 6px; }
+.kh-score-red { border-left-color: var(--ds-border-danger, #e2483d); }
+.kh-score-amber { border-left-color: var(--ds-border-warning, #e56910); }
+.kh-score-green { border-left-color: var(--ds-border-success, #22a06b); }
+.kh-score-none { border-left-color: var(--ds-border, #dcdfe4); }
+.kh-score-main { display: flex; gap: 16px; align-items: center; max-width: 760px; }
+.kh-score-number { font-size: 44px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.kh-score-out { font-size: 16px; font-weight: 500; color: var(--ds-text-subtle, #44546f); margin-left: 2px; }
+.kh-score-title { font-size: 16px; font-weight: 600; margin-bottom: 2px; }
+.kh-score-counts { margin-top: 4px; }
+.kh-score-red .kh-score-number { color: var(--ds-text-danger, #ae2e24); }
+.kh-score-amber .kh-score-number { color: var(--ds-text-warning, #a54800); }
+.kh-score-green .kh-score-number { color: var(--ds-text-success, #216e4e); }
+.kh-score-trend { color: var(--ds-text-brand, #0c66e4); text-align: right; }
+.kh-delta { margin-top: 2px; }
+.kh-delta-up { color: var(--ds-text-success, #216e4e); }
+.kh-delta-down { color: var(--ds-text-danger, #ae2e24); }
+
+/* Out-of-date guide note */
+.kh-drift {
+  margin-top: 6px; padding: 6px 8px; border-radius: 4px;
+  background: var(--ds-background-warning, #fff7d6); color: var(--ds-text, #172b4d);
+}
+
+/* What if someone left? */
+.kh-select {
+  flex: 1; font: inherit; padding: 6px 8px; border-radius: 4px;
+  border: 1px solid var(--ds-border-input, #8590a2);
+  background: var(--ds-background-input, #ffffff); color: var(--ds-text, #172b4d);
+}
+.kh-sim { margin-top: 12px; }
+.kh-sim-headline { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+.kh-sim-score { margin: 0 0 8px; }

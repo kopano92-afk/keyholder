@@ -18,8 +18,16 @@ that person hand it over before they go on leave or move on.
   Claude, Cursor or VS Code can ask Keyholder directly, as the signed-in user.
 - **Cover:** a fresh guide (90 days or newer) turns the area to Covered. Suggest a backup names a
   teammate from the Teamwork Graph, or the second-biggest contributor when the graph is off.
+- **Keep it true:** every scan checks each saved guide against the tickets that came after it. If
+  newer tickets keep mentioning something the guide never covers, the area drops to Some risk, names
+  the new topics, and **Update guide** runs a short interview about just those topics.
+- **Plan for leave:** "What if someone left?" shows, for any person, which areas would be stranded
+  or exposed and how far the resilience score would drop, with **Capture all** to ask for every
+  missing handover at once. The agent and MCP clients can ask the same question.
+- **Measure it:** a resilience score from 0 to 100 (how much of the recent work would carry on if
+  any one person were away), saved after every scan and saved guide, with a trend line.
 
-Built with Atlassian Forge only: a Jira project page (Custom UI), a Rovo agent with five actions,
+Built with Atlassian Forge only: a Jira project page (Custom UI), a Rovo agent with six actions,
 a Rovo MCP server, a queue consumer for scans and a weekly scheduled trigger. No outside AI and no
 outside servers: topic checks and guide search are plain code that runs inside Forge.
 Data stays in Forge storage and your own Jira and Confluence.
@@ -32,9 +40,9 @@ Data stays in Forge storage and your own Jira and Confluence.
 | `src/index.js` | Exports every function handler |
 | `src/resolvers/index.js` | Backend for the project page (overview, settings, scan, capture, interview, backup) |
 | `src/scan/` | Scan worker (`consumer.js`), risk scoring (`score.js`), Jira and Confluence calls |
-| `src/actions/` | Rovo actions: interview brief, coverage check, save handover guide, list risky areas, search handover guides |
+| `src/actions/` | Rovo actions: interview brief, coverage check, save handover guide, list risky areas, search handover guides, simulate a departure |
 | `src/agent/prompt.md` | The Rovo agent's instructions |
-| `src/lib/` | Storage, validation, permissions, HTTP retry, secret redaction, guide page format, Teamwork Graph, ticket topics (`topics.js`, `keyholderWork.js`), guide search (`guideSearch.js`) |
+| `src/lib/` | Storage, validation, permissions, HTTP retry, secret redaction, guide page format, Teamwork Graph, ticket topics (`topics.js`, `keyholderWork.js`), guide search (`guideSearch.js`), out-of-date guides (`drift.js`), resilience score and leave simulation (`resilience.js`, `scoreHistory.js`) |
 | `src/triggers/weeklyScan.js` | Weekly re-scan of every configured project |
 | `static/keyholder-ui/` | The Keyholder page (React + Vite) |
 | `scripts/seed-demo.mjs` | Fills a demo project and space with realistic data, and removes it again |
@@ -115,6 +123,19 @@ To watch the backend logs while you test: `forge logs` (or `forge tunnel` for li
   `https://mcp.atlassian.com/forge/50dbbcdb-4325-41c3-a897-4ee8883f169a`
   The client signs in with Atlassian, and every call runs as that person.
 
+## Out-of-date guides, leave simulator and resilience score
+
+- **Out-of-date guides.** Nothing to set up. After a guide is saved, each scan compares it with the
+  area's newer tickets (created, resolved or commented on after the guide). At least 3 newer
+  tickets are needed, and a topic has to come up in 2 of them (3 for a single word). The guide is
+  read as the app during the scan, and as the keyholder during the update interview.
+- **What if someone left?** On the Keyholder page, pick a person and click **Simulate**. Only
+  project admins see it. **Capture all** makes at most 10 handover tasks per click. In Rovo: "What
+  happens if Kopano Kheswa leaves tomorrow? Project SUP." The same `simulate-departure` tool is on
+  the MCP server.
+- **Resilience score.** Covered areas count fully, Some risk half, High risk nothing, weighted by
+  each area's activity points; areas with too little activity are left out.
+
 ## Fill the demo site with data
 
 The seed script creates 6 epics (Refunds, Billing disputes, Onboarding, Month-end report,
@@ -130,7 +151,13 @@ Supplier returns, Escalations), 120 tasks with 1 to 3 comments each, about 70% r
    ```
    npm run seed
    ```
-4. To remove the demo data later (deletes the labelled issues and moves the labelled pages to the trash):
+4. To show an out-of-date guide: once an area has a saved guide, add newer tickets to it, then scan.
+   ```
+   npm run seed:drift
+   ```
+   It uses `SEED_DRIFT_AREA` from `.env` (default Month-end report). For a one-off area:
+   `SEED_DRIFT_AREA=Refunds npm run seed:drift`.
+5. To remove the demo data later (deletes the labelled issues and moves the labelled pages to the trash):
    ```
    npm run seed:cleanup
    ```

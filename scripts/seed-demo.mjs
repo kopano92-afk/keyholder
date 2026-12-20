@@ -4,6 +4,7 @@
 // exactly those items again.
 //
 // Run from the app folder:  npm run seed            (creates the demo data)
+//                           npm run seed:drift      (adds newer tickets that an existing guide does not cover)
 //                           npm run seed:cleanup    (deletes everything labelled keyholder-seed)
 // Settings come from .env (copy .env.example). It refuses to run unless:
 //   - SEED_SITE is an https://<name>.atlassian.net address, and
@@ -58,6 +59,9 @@ for (let i = 2; i <= 5; i += 1) {
 if (!accounts[0].email || !accounts[0].token) fail('SEED_EMAIL and SEED_API_TOKEN are required');
 
 const cleanup = process.argv.includes('--cleanup');
+const drift = process.argv.includes('--drift');
+// Which area gets the newer tickets for the "guide out of date" demo. Defaults to Month-end report.
+const driftArea = String(env.SEED_DRIFT_AREA || 'Month-end report').trim();
 
 // ---------- HTTP ----------
 
@@ -155,6 +159,36 @@ const AREAS = [
     pages: ['Escalation playbook', 'Goodwill credit guidelines'],
   },
 ];
+// New work that shows up after a guide is written, for the "guide out of date" demo.
+// Each story repeats one new phrase across several tickets, so Keyholder sees it as a recurring topic.
+const DRIFT_STORIES = {
+  Refunds: {
+    tasks: ['Refund by instant EFT for order', 'Instant EFT refund bounced for order'],
+    notes: ['Instant EFT refunds need the bank reversal form, the payment provider cannot do them.', 'Sent the bank reversal form for the instant EFT payment and told the customer 3 days.', 'Bank reversal form was rejected because the reference was missing, sent it again.'],
+  },
+  'Billing disputes': {
+    tasks: ['Pre-arbitration notice for invoice', 'Second chargeback after pre-arbitration on invoice'],
+    notes: ['Pre-arbitration needs a new evidence pack within 10 days, not the first one.', 'Built the evidence pack for pre-arbitration with the signed contract.', 'Lost pre-arbitration because the evidence pack had no delivery proof.'],
+  },
+  Onboarding: {
+    tasks: ['SCIM provisioning for customer', 'SCIM provisioning errors for customer'],
+    notes: ['SCIM provisioning needs the bearer token generated from the admin console first.', 'Turned on SCIM provisioning and checked the first users synced.', 'SCIM provisioning failed on duplicate emails, cleaned them up.'],
+  },
+  'Month-end report': {
+    tasks: ['Currency conversion wrong in month-end report for', 'Add currency conversion to month-end report for'],
+    notes: ['Waited for the exchange rate file from treasury before running the export.', 'Treasury sent the exchange rate file late, so I used last month\'s rates and flagged it to finance.', 'The new dollar column needs the exchange rate file loaded into the pivot sheet first.'],
+  },
+  'Supplier returns': {
+    tasks: ['Customs return declaration for batch', 'Cross-border supplier return for batch'],
+    notes: ['Cross-border returns need a customs return declaration before collection.', 'Filed the customs return declaration with the clearing agent.', 'Collection was refused because the customs return declaration was missing.'],
+  },
+  Escalations: {
+    tasks: ['Ombudsman complaint about order', 'Ombudsman case update for order'],
+    notes: ['Ombudsman cases need a written response within 15 working days.', 'Logged the ombudsman case number on the order and replied in writing.', 'Ombudsman asked for the call recording, sent it with the case number.'],
+  },
+};
+const DRIFT_TICKETS = 4;
+
 const ISSUES_PER_AREA = 20;
 const RESOLVED_SHARE = 0.7;
 
@@ -290,6 +324,41 @@ async function seedAll() {
   console.log('Open the Keyholder page in the project, save the settings with this space key, and click Scan now.');
 }
 
+// ---------- newer work for the "guide out of date" demo ----------
+
+async function seedDrift() {
+  const story = DRIFT_STORIES[driftArea];
+  if (!story) fail(`SEED_DRIFT_AREA must be one of: ${Object.keys(DRIFT_STORIES).join(', ')}`);
+  const main = accounts[0];
+  const me = await request(main, 'GET', '/rest/api/3/myself');
+  const found = await request(main, 'POST', '/rest/api/3/search/jql', {
+    jql: `project = "${projectKey}" AND labels = "${SEED_LABEL}" ORDER BY created ASC`,
+    fields: ['summary', 'issuetype'],
+    maxResults: 100,
+  });
+  const epic = (found.issues || []).find((i) => i.fields?.issuetype?.hierarchyLevel === 1 && i.fields?.summary === driftArea);
+  if (!epic) fail(`No seeded epic called "${driftArea}" in ${projectKey}. Run npm run seed first.`);
+  const { taskId } = await issueTypes(main);
+  console.log(`Adding ${DRIFT_TICKETS} newer tickets to ${epic.key} (${driftArea}), done by ${me.displayName}`);
+  for (let i = 0; i < DRIFT_TICKETS; i += 1) {
+    const issue = await request(main, 'POST', '/rest/api/3/issue', {
+      fields: {
+        project: { key: projectKey },
+        issuetype: { id: taskId },
+        parent: { key: epic.key },
+        summary: `${story.tasks[i % story.tasks.length]} ${2000 + i * 37}`,
+        labels: [SEED_LABEL],
+        assignee: { accountId: me.accountId },
+        description: adf(`Customer request about ${driftArea.toLowerCase()}.`),
+      },
+    });
+    await request(main, 'POST', `/rest/api/3/issue/${enc(issue.key)}/comment`, { body: adf(story.notes[i % story.notes.length]) });
+    if (!(await moveToDone(main, issue.key))) console.log(`  ${issue.key}: no transition to Done, left open`);
+    console.log(`  ${issue.key}`);
+  }
+  console.log('\nDone. On the Keyholder page click Scan now: if the area has a guide that does not mention this, it shows "Guide out of date".');
+}
+
 // ---------- cleanup ----------
 
 async function cleanupAll() {
@@ -328,4 +397,4 @@ async function cleanupAll() {
   console.log(`Moved ${removed} Confluence pages to the trash.`);
 }
 
-(cleanup ? cleanupAll() : seedAll()).catch((error) => fail(error.message));
+(cleanup ? cleanupAll() : drift ? seedDrift() : seedAll()).catch((error) => fail(error.message));

@@ -3,7 +3,8 @@
 
 import api from '@forge/api';
 import { rovoAction, projectInput } from './common.js';
-import { getInterview, putInterview, getArea, putArea, getSettings, getSiteBaseUrl } from '../lib/storage.js';
+import { getInterview, putInterview, getArea, putArea, getSettings, getSiteBaseUrl, listAreas } from '../lib/storage.js';
+import { recordScore } from '../lib/scoreHistory.js';
 import { requireKeyholderOrAdmin } from '../lib/permissions.js';
 import { projectKeyOf, areaIdOf, textOf, UserFacingError } from '../lib/validate.js';
 import { redactSecrets } from '../lib/redact.js';
@@ -128,8 +129,12 @@ export const handler = rovoAction('save-handover-guide', async (payload, account
     guideUrl,
     guidePageId: pageId,
     guideCoverage,
+    drift: null, // the guide was just rewritten, so it is up to date with the tickets again
     interviewStatus: 'saved',
   });
+  const scoreHistory = await bestEffort('recording the resilience score', async () => recordScore(projectKey, await listAreas(projectKey), 'guide', now));
+  const scoreNow = scoreHistory?.[scoreHistory.length - 1]?.score ?? null;
+  const scoreBefore = scoreHistory && scoreHistory.length > 1 ? scoreHistory[scoreHistory.length - 2].score : null;
 
   return {
     ok: true,
@@ -138,6 +143,8 @@ export const handler = rovoAction('save-handover-guide', async (payload, account
     removedSensitiveItems: removed,
     coveragePercent: guideCoverage?.percent ?? null,
     topicsNotCovered: guideCoverage?.missing || [],
+    resilienceScore: scoreNow,
+    resilienceScoreBefore: scoreBefore,
     note: removed ? 'Some text that looked like a password, key, token or card number was removed before saving.' : undefined,
   };
 });

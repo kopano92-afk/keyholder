@@ -6,6 +6,7 @@
 //   scan:PROJECT                scan status
 //   interview:PROJECT:AREA      keyholder, capture task, status (asked, in_progress, saved)
 //   site:baseUrl                the site's base URL, for building links
+//   history:PROJECT             resilience score after each scan and each saved guide (newest last)
 
 import { kvs, WhereConditions } from '@forge/kvs';
 
@@ -24,6 +25,7 @@ const areaKey = (projectKey, areaId) => `area:${projectKey}:${areaId}`;
 const areaPrefix = (projectKey) => `area:${projectKey}:`;
 const scanKey = (projectKey) => `scan:${projectKey}`;
 const interviewKey = (projectKey, areaId) => `interview:${projectKey}:${areaId}`;
+const historyKey = (projectKey) => `history:${projectKey}`;
 const SITE_KEY = 'site:baseUrl';
 
 async function listByPrefix(prefix, maxItems = 2000) {
@@ -119,6 +121,17 @@ export async function putInterview(projectKey, areaId, interview) {
 export async function listInterviews(projectKey) {
   const items = await listByPrefix(projectKey ? `interview:${projectKey}:` : 'interview:');
   return items.map((item) => item.value);
+}
+
+// Resilience score history
+
+export async function getHistory(projectKey) {
+  const stored = await kvs.get(historyKey(projectKey));
+  return Array.isArray(stored) ? stored : [];
+}
+
+export async function setHistory(projectKey, history) {
+  await kvs.set(historyKey(projectKey), history);
 }
 
 // Site

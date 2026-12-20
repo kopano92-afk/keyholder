@@ -8,3 +8,4 @@ export { handler as saveHandoverGuide } from './actions/saveHandoverGuide.js';
 export { handler as listRiskyAreas } from './actions/listRiskyAreas.js';
 export { handler as checkGuideCoverage } from './actions/checkGuideCoverage.js';
 export { handler as searchHandoverGuides } from './actions/searchHandoverGuides.js';
+export { handler as simulateDeparture } from './actions/simulateDeparture.js';

@@ -17,6 +17,8 @@ export const saveSettings = (settings) => call('saveSettings', settings);
 export const startScan = () => call('startScan');
 export const requestCapture = (areaId) => call('requestCapture', { areaId });
 export const suggestBackup = (areaId) => call('suggestBackup', { areaId });
+export const simulateDeparture = (accountId) => call('simulateDeparture', { accountId });
+export const captureAll = (accountId) => call('captureAll', { accountId });
 
 async function openRovo({ agentKey, agentName, prompt }) {
   const enabled = await rovo.isEnabled().catch(() => false);
